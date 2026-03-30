@@ -8,6 +8,7 @@ import { SearchService } from '../../services/search.service';
 import { TEAM_MEMBERS_MAP } from '../../data/team.data';
 import { STATUS_CONFIG } from '../../data/status.data';
 import { Task, TaskStatus, TASK_STATUSES, TeamMember, Topic } from '../../models';
+import { stalenessClass } from '../dashboard-list/dashboard-list';
 import {
   AvatarStackComponent,
   PriorityBadgeComponent,
@@ -95,6 +96,7 @@ import {
                            hover:border-primary/20 transition-all cursor-grab active:cursor-grabbing
                            shadow-sm hover:shadow-md hover:shadow-primary/5"
                     [class.opacity-50]="task.status === 'done'"
+                    [class]="getStalenessClass(task)"
                   >
                     <!-- Topic tags -->
                     @if (getTopics(task).length > 0) {
@@ -217,5 +219,9 @@ export class DashboardBoardPage implements OnInit {
 
     await this.taskService.updateStatus(task.id, newStatus);
     this.toastService.success(`${task.title} → ${STATUS_CONFIG[newStatus].label}`);
+  }
+
+  protected getStalenessClass(task: Task): string {
+    return stalenessClass(task);
   }
 }

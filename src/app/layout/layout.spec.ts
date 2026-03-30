@@ -93,4 +93,10 @@ describe('LayoutComponent', () => {
     const searchBars = fixture.nativeElement.querySelectorAll('app-search-bar');
     expect(searchBars.length).toBe(1); // only desktop remains
   });
+
+  it('should render export and import buttons in sidebar', async () => {
+    await setupLayout();
+    expect(screen.getByText('Export JSON')).toBeInTheDocument();
+    expect(screen.getByText('Import JSON')).toBeInTheDocument();
+  });
 });

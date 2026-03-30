@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/angular';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { DashboardListPage } from './dashboard-list';
+import { DashboardListPage, stalenessClass } from './dashboard-list';
 import { TaskService } from '../../services/task.service';
 import { TopicService } from '../../services/topic.service';
 import { ToastService } from '../../services/toast.service';
@@ -167,5 +167,45 @@ describe('DashboardListPage', () => {
     await setup();
     expect(screen.getAllByText('Gestión de errores').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Defectos UAT').length).toBeGreaterThan(0);
+  });
+
+  it('should render workload bars section when tasks exist', async () => {
+    await setup();
+    expect(screen.getByText('Carga por persona')).toBeInTheDocument();
+  });
+});
+
+function makeStaleTask(daysAgo: number, status: string = 'todo'): Task {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return {
+    id: 'stale-1',
+    title: 'Stale task',
+    status: status as Task['status'],
+    priority: 'medium',
+    topicIds: [],
+    ownerIds: [],
+    notes: [],
+    referenceUrls: [],
+    createdAt: d.toISOString(),
+    updatedAt: d.toISOString(),
+  };
+}
+
+describe('stalenessClass', () => {
+  it('should return empty string for recent tasks', () => {
+    expect(stalenessClass(makeStaleTask(1))).toBe('');
+  });
+
+  it('should return warning class for 3-6 day old tasks', () => {
+    expect(stalenessClass(makeStaleTask(4))).toBe('staleness-warning');
+  });
+
+  it('should return alert class for 7+ day old tasks', () => {
+    expect(stalenessClass(makeStaleTask(10))).toBe('staleness-alert');
+  });
+
+  it('should return empty string for done tasks regardless of age', () => {
+    expect(stalenessClass(makeStaleTask(10, 'done'))).toBe('');
   });
 });

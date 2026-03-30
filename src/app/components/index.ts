@@ -14,3 +14,4 @@ export { KpiCardComponent } from './kpi-card/kpi-card';
 export type { TrendDirection } from './kpi-card/kpi-card';
 export { EmptyStateComponent } from './empty-state/empty-state';
 export { ConfirmToastComponent } from './confirm-toast/confirm-toast';
+export { WorkloadBarsComponent } from './workload-bars/workload-bars';

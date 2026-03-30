@@ -4,3 +4,5 @@ export { TopicService } from './topic.service';
 export { ToastService } from './toast.service';
 export type { Toast, ToastType } from './toast.service';
 export { SearchService } from './search.service';
+export { DataService } from './data.service';
+export type { DataExport } from './data.service';

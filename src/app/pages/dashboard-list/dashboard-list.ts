@@ -1,5 +1,5 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, effect, HostListener, inject, OnInit, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TaskService } from '../../services/task.service';
 import { TopicService } from '../../services/topic.service';
 import { ToastService } from '../../services/toast.service';
@@ -14,7 +14,24 @@ import {
   TopicTagComponent,
   KpiCardComponent,
   EmptyStateComponent,
+  WorkloadBarsComponent,
 } from '../../components';
+
+/** Returns days since a task was last updated. */
+function daysSinceUpdate(task: Task): number {
+  const updated = new Date(task.updatedAt).getTime();
+  const now = Date.now();
+  return Math.floor((now - updated) / (1000 * 60 * 60 * 24));
+}
+
+/** Returns staleness CSS class based on days since last update. */
+export function stalenessClass(task: Task): string {
+  if (task.status === 'done') return '';
+  const days = daysSinceUpdate(task);
+  if (days >= 7) return 'staleness-alert';
+  if (days >= 3) return 'staleness-warning';
+  return '';
+}
 
 @Component({
   selector: 'app-dashboard-list',
@@ -27,6 +44,7 @@ import {
     TopicTagComponent,
     KpiCardComponent,
     EmptyStateComponent,
+    WorkloadBarsComponent,
   ],
   template: `
     <div class="space-y-6">
@@ -63,13 +81,13 @@ import {
           <button
             class="px-2.5 py-1 rounded-full text-xs font-medium transition-colors"
             [class]="!filterTopic() ? 'bg-primary/15 text-primary' : 'bg-surface-container text-on-surface/50 hover:text-on-surface/80'"
-            (click)="filterTopic.set(null)"
+            (click)="setTopicFilter(null)"
           >Todos</button>
           @for (topic of topicService.topics(); track topic.id) {
             <button
               class="px-2.5 py-1 rounded-full text-xs font-medium transition-colors"
               [class]="filterTopic() === topic.id ? 'bg-primary/15 text-primary' : 'bg-surface-container text-on-surface/50 hover:text-on-surface/80'"
-              (click)="filterTopic.set(topic.id)"
+              (click)="setTopicFilter(topic.id)"
             >{{ topic.name }}</button>
           }
         </div>
@@ -142,10 +160,12 @@ import {
                       </tr>
                     </thead>
                     <tbody>
-                      @for (task of tasks; track task.id) {
+                      @for (task of tasks; track task.id; let idx = $index) {
                         <tr
                           class="border-t border-white/5 hover:bg-surface-container-highest/20 transition-colors cursor-pointer"
                           [class.opacity-50]="task.status === 'done'"
+                          [class]="getStalenessClass(task)"
+                          [attr.data-task-id]="task.id"
                         >
                           <td class="px-4 py-3">
                             <a
@@ -191,6 +211,11 @@ import {
         }
       }
 
+      <!-- Workload Bars -->
+      @if (taskService.totalCount() > 0) {
+        <app-workload-bars />
+      }
+
       <!-- KPIs Footer -->
       @if (taskService.totalCount() > 0) {
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4">
@@ -220,13 +245,21 @@ export class DashboardListPage implements OnInit {
   protected readonly topicService = inject(TopicService);
   private readonly toastService = inject(ToastService);
   private readonly searchService = inject(SearchService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly teamMembers = TEAM_MEMBERS;
+
+  /** Tracks whether URL query params have been applied on init. */
+  private urlParamsApplied = false;
 
   // Filters
   protected readonly filterTopic = signal<string | null>(null);
   protected readonly filterPriority = signal<Priority | null>(null);
   protected readonly filterOwner = signal<string | null>(null);
+
+  // Keyboard navigation — index of currently selected task row
+  protected readonly selectedTaskIndex = signal(-1);
 
   // Collapsed sections
   protected readonly collapsedSections = signal<Record<TaskStatus, boolean>>({
@@ -303,12 +336,82 @@ export class DashboardListPage implements OnInit {
     return (total / owners).toFixed(1);
   });
 
+  constructor() {
+    // Sync filter signals → URL query params (skip initial read phase)
+    effect(() => {
+      const topic = this.filterTopic();
+      const priority = this.filterPriority();
+      const owner = this.filterOwner();
+
+      if (!this.urlParamsApplied) return; // Don't write until we've read
+
+      const queryParams: Record<string, string | null> = {
+        topic: topic ?? null,
+        priority: priority ?? null,
+        owner: owner ?? null,
+      };
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams,
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  }
+
   ngOnInit(): void {
     if (!this.taskService.loaded()) {
       this.taskService.loadFromStorage();
     }
     if (!this.topicService.loaded()) {
       this.topicService.loadFromStorage();
+    }
+
+    // Read URL query params and apply as initial filter values
+    const params = this.route.snapshot.queryParamMap;
+    const topic = params.get('topic');
+    const priority = params.get('priority');
+    const owner = params.get('owner');
+    if (topic) this.filterTopic.set(topic);
+    if (priority) this.filterPriority.set(priority as Priority);
+    if (owner) this.filterOwner.set(owner);
+    this.urlParamsApplied = true;
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      this.handleArrowNavigation(event);
+    }
+    if (event.key === 'Enter') {
+      this.handleEnterNavigation(event);
+    }
+  }
+
+  private handleArrowNavigation(event: KeyboardEvent): void {
+    const allTasks = this.filteredTasks();
+    if (allTasks.length === 0) return;
+
+    event.preventDefault();
+    const currentIndex = this.selectedTaskIndex();
+    let newIndex: number;
+    if (event.key === 'ArrowDown') {
+      newIndex = currentIndex < allTasks.length - 1 ? currentIndex + 1 : 0;
+    } else {
+      newIndex = currentIndex > 0 ? currentIndex - 1 : allTasks.length - 1;
+    }
+    this.selectedTaskIndex.set(newIndex);
+
+    const task = allTasks[newIndex];
+    document.querySelector(`[data-task-id="${task.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  private handleEnterNavigation(event: KeyboardEvent): void {
+    const idx = this.selectedTaskIndex();
+    const allTasks = this.filteredTasks();
+    if (idx >= 0 && idx < allTasks.length) {
+      event.preventDefault();
+      this.router.navigate(['/tasks', allTasks[idx].id]);
     }
   }
 
@@ -343,6 +446,11 @@ export class DashboardListPage implements OnInit {
     }
   }
 
+  /** Set topic filter via method (to support URL persistence). */
+  protected setTopicFilter(topicId: string | null): void {
+    this.filterTopic.set(topicId);
+  }
+
   protected onPriorityFilter(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
     this.filterPriority.set(val ? (val as Priority) : null);
@@ -351,6 +459,10 @@ export class DashboardListPage implements OnInit {
   protected onOwnerFilter(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
     this.filterOwner.set(val || null);
+  }
+
+  protected getStalenessClass(task: Task): string {
+    return stalenessClass(task);
   }
 
   protected async onStatusChange(taskId: string, newStatus: TaskStatus): Promise<void> {

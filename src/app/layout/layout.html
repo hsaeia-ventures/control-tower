@@ -41,13 +41,17 @@
 
   <!-- Bottom links -->
   <div class="flex flex-col gap-y-1 mt-auto pt-6">
+    <button class="sidebar-link-sm" (click)="dataService.downloadJson()">
+      <span class="material-symbols-outlined text-lg">download</span>
+      <span>Export JSON</span>
+    </button>
+    <button class="sidebar-link-sm" (click)="dataService.openFilePicker()">
+      <span class="material-symbols-outlined text-lg">upload</span>
+      <span>Import JSON</span>
+    </button>
     <a class="sidebar-link-sm" href="#">
       <span class="material-symbols-outlined text-lg">help_outline</span>
       <span>Help</span>
-    </a>
-    <a class="sidebar-link-sm" href="#">
-      <span class="material-symbols-outlined text-lg">archive</span>
-      <span>Archive</span>
     </a>
   </div>
 </aside>
