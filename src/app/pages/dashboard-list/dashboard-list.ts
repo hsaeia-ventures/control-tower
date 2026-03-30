@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TaskService } from '../../services/task.service';
 import { TopicService } from '../../services/topic.service';
 import { ToastService } from '../../services/toast.service';
+import { SearchService } from '../../services/search.service';
 import { TEAM_MEMBERS, TEAM_MEMBERS_MAP } from '../../data/team.data';
 import { STATUS_CONFIG } from '../../data/status.data';
 import { Task, TaskStatus, TASK_STATUSES, Priority, TeamMember, Topic } from '../../models';
@@ -13,7 +14,6 @@ import {
   TopicTagComponent,
   KpiCardComponent,
   EmptyStateComponent,
-  SearchBarComponent,
 } from '../../components';
 
 @Component({
@@ -27,7 +27,6 @@ import {
     TopicTagComponent,
     KpiCardComponent,
     EmptyStateComponent,
-    SearchBarComponent,
   ],
   template: `
     <div class="space-y-6">
@@ -59,11 +58,6 @@ import {
 
       <!-- Filters -->
       <div class="flex flex-wrap items-center gap-2">
-        <app-search-bar
-          placeholder="Buscar tareas..."
-          (queryChange)="searchQuery.set($event)"
-          class="w-full md:w-64"
-        />
         <!-- Topic filter -->
         <div class="flex flex-wrap items-center gap-1.5">
           <button
@@ -225,11 +219,11 @@ export class DashboardListPage implements OnInit {
   protected readonly taskService = inject(TaskService);
   protected readonly topicService = inject(TopicService);
   private readonly toastService = inject(ToastService);
+  private readonly searchService = inject(SearchService);
 
   protected readonly teamMembers = TEAM_MEMBERS;
 
   // Filters
-  protected readonly searchQuery = signal('');
   protected readonly filterTopic = signal<string | null>(null);
   protected readonly filterPriority = signal<Priority | null>(null);
   protected readonly filterOwner = signal<string | null>(null);
@@ -248,7 +242,7 @@ export class DashboardListPage implements OnInit {
 
   protected readonly filteredTasks = computed(() => {
     let tasks = this.taskService.tasks();
-    const query = this.searchQuery().toLowerCase().trim();
+    const query = this.searchService.query().toLowerCase().trim();
     const topic = this.filterTopic();
     const priority = this.filterPriority();
     const owner = this.filterOwner();
@@ -260,6 +254,10 @@ export class DashboardListPage implements OnInit {
           t.ownerIds.some((oid) => {
             const member = TEAM_MEMBERS_MAP.get(oid);
             return member?.name.toLowerCase().includes(query);
+          }) ||
+          t.topicIds.some((tid) => {
+            const tp = this.topicService.getTopicById(tid);
+            return tp?.name.toLowerCase().includes(query);
           }),
       );
     }

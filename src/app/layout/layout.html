@@ -67,18 +67,20 @@
         Task Control Tower
       </h1>
       <!-- Search bar (desktop) -->
-      <div class="relative hidden md:block">
-        <span class="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-lg">search</span>
-        <input type="text"
-               placeholder="Search tasks..."
-               class="bg-surface-container-lowest border-none rounded-full pl-10 pr-4 py-1.5 text-sm w-64 focus:ring-1 focus:ring-primary/40 text-on-surface placeholder:text-on-surface-variant/40 transition-all" />
+      <div class="hidden md:block w-64">
+        <app-search-bar
+          #desktopSearch
+          placeholder="Search tasks… (Ctrl+K)"
+          (queryChange)="searchService.setQuery($event)"
+        />
       </div>
     </div>
 
     <div class="flex items-center gap-2 lg:gap-4">
       <!-- Search button (mobile) -->
-      <button class="md:hidden p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors">
-        <span class="material-symbols-outlined">search</span>
+      <button class="md:hidden p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors"
+              (click)="toggleMobileSearch()">
+        <span class="material-symbols-outlined">{{ mobileSearchOpen() ? 'close' : 'search' }}</span>
       </button>
       <button class="p-2 text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors active:scale-95 relative">
         <span class="material-symbols-outlined">notifications</span>
@@ -97,6 +99,17 @@
       </div>
     </div>
   </header>
+
+  <!-- Mobile search bar -->
+  @if (mobileSearchOpen()) {
+    <div class="md:hidden px-4 py-2 bg-surface/80 backdrop-blur-xl border-b border-white/5">
+      <app-search-bar
+        #mobileSearch
+        placeholder="Search tasks…"
+        (queryChange)="searchService.setQuery($event)"
+      />
+    </div>
+  }
 
   <!-- Page Content (router outlet) -->
   <section class="flex-1 p-4 lg:p-10">

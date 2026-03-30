@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   inject,
   input,
   OnInit,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -31,6 +33,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
         search
       </span>
       <input
+        #searchInput
         type="search"
         class="bg-surface-container-lowest rounded-xl pl-9 pr-4 py-2 w-full text-sm
                text-on-surface placeholder:text-on-surface/40
@@ -61,6 +64,7 @@ export class SearchBarComponent implements OnInit {
 
   protected readonly value = signal('');
 
+  private readonly searchInputRef = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly input$ = new Subject<string>();
   private readonly destroyRef = inject(DestroyRef);
 
@@ -70,6 +74,11 @@ export class SearchBarComponent implements OnInit {
       distinctUntilChanged(),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((q) => this.queryChange.emit(q));
+  }
+
+  /** Programmatically focus the search input. */
+  focusInput(): void {
+    this.searchInputRef()?.nativeElement.focus();
   }
 
   protected onInput(v: string): void {

@@ -39,7 +39,7 @@ describe('LayoutComponent', () => {
 
   it('should render a search input', async () => {
     await setupLayout();
-    expect(screen.getByPlaceholderText('Search tasks...')).toBeInTheDocument();
+    expect(screen.getAllByPlaceholderText('Search tasks… (Ctrl+K)').length).toBeGreaterThan(0);
   });
 
   it('should contain a router outlet', async () => {
@@ -64,5 +64,33 @@ describe('LayoutComponent', () => {
     component.closeMobileMenu();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+  });
+
+  it('should toggle mobile search state', async () => {
+    const { fixture } = await setupLayout();
+    const component = fixture.componentInstance;
+
+    // Mobile search starts closed
+    component.toggleMobileSearch();
+    fixture.detectChanges();
+
+    // Should now have a mobile search bar rendered
+    const searchBars = fixture.nativeElement.querySelectorAll('app-search-bar');
+    expect(searchBars.length).toBe(2); // desktop + mobile
+  });
+
+  it('should close mobile search on Escape', async () => {
+    const { fixture } = await setupLayout();
+    const component = fixture.componentInstance;
+
+    component.toggleMobileSearch();
+    fixture.detectChanges();
+
+    // Press Escape
+    component.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    const searchBars = fixture.nativeElement.querySelectorAll('app-search-bar');
+    expect(searchBars.length).toBe(1); // only desktop remains
   });
 });

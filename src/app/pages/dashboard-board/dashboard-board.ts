@@ -1,9 +1,10 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CdkDragDrop, CdkDropList, CdkDrag } from '@angular/cdk/drag-drop';
 import { TaskService } from '../../services/task.service';
 import { TopicService } from '../../services/topic.service';
 import { ToastService } from '../../services/toast.service';
+import { SearchService } from '../../services/search.service';
 import { TEAM_MEMBERS_MAP } from '../../data/team.data';
 import { STATUS_CONFIG } from '../../data/status.data';
 import { Task, TaskStatus, TASK_STATUSES, TeamMember, Topic } from '../../models';
@@ -11,7 +12,6 @@ import {
   AvatarStackComponent,
   PriorityBadgeComponent,
   TopicTagComponent,
-  SearchBarComponent,
   EmptyStateComponent,
 } from '../../components';
 
@@ -25,7 +25,6 @@ import {
     AvatarStackComponent,
     PriorityBadgeComponent,
     TopicTagComponent,
-    SearchBarComponent,
     EmptyStateComponent,
   ],
   template: `
@@ -37,11 +36,6 @@ import {
           <h2 class="text-4xl font-extrabold font-headline tracking-tight">Board</h2>
         </div>
         <div class="flex items-center gap-3">
-          <app-search-bar
-            placeholder="Buscar tareas..."
-            (queryChange)="searchQuery.set($event)"
-            class="w-48"
-          />
           <!-- View toggle -->
           <div class="flex items-center bg-surface-container rounded-xl p-0.5">
             <a
@@ -153,14 +147,14 @@ export class DashboardBoardPage implements OnInit {
   protected readonly taskService = inject(TaskService);
   protected readonly topicService = inject(TopicService);
   private readonly toastService = inject(ToastService);
+  private readonly searchService = inject(SearchService);
 
-  protected readonly searchQuery = signal('');
   protected readonly statuses = TASK_STATUSES;
 
   protected readonly dropListIds = TASK_STATUSES.map((s) => 'col-' + s);
 
   protected readonly filteredTasks = computed(() => {
-    const query = this.searchQuery().toLowerCase().trim();
+    const query = this.searchService.query().toLowerCase().trim();
     if (!query) return this.taskService.tasks();
     return this.taskService.tasks().filter(
       (t) =>
@@ -168,6 +162,10 @@ export class DashboardBoardPage implements OnInit {
         t.ownerIds.some((oid) => {
           const m = TEAM_MEMBERS_MAP.get(oid);
           return m?.name.toLowerCase().includes(query);
+        }) ||
+        t.topicIds.some((tid) => {
+          const topic = this.topicService.getTopicById(tid);
+          return topic?.name.toLowerCase().includes(query);
         }),
     );
   });

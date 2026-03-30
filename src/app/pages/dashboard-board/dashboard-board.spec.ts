@@ -108,11 +108,6 @@ describe('DashboardBoardPage', () => {
     expect(screen.getAllByText('Board').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('should render search bar', async () => {
-    await setup();
-    expect(screen.getByRole('searchbox')).toBeInTheDocument();
-  });
-
   it('should show empty state when no tasks', async () => {
     await setup([]);
     expect(screen.getByText(/No hay tareas/i)).toBeInTheDocument();

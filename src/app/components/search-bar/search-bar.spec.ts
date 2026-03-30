@@ -42,4 +42,12 @@ describe('SearchBarComponent', () => {
     expect(spy).toHaveBeenCalledWith('bug');
     vi.useRealTimers();
   });
+
+  it('should focus input via focusInput()', async () => {
+    const { fixture } = await render(SearchBarComponent);
+    const component = fixture.componentInstance;
+    component.focusInput();
+    const input = screen.getByRole('searchbox');
+    expect(document.activeElement).toBe(input);
+  });
 });

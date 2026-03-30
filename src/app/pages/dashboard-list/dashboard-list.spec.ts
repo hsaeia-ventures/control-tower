@@ -150,7 +150,6 @@ describe('DashboardListPage', () => {
   it('should render filter controls', async () => {
     await setup();
     expect(screen.getAllByText('Todos').length).toBeGreaterThan(0);
-    expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
   it('should show empty state when no tasks match', async () => {
