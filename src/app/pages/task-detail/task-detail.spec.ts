@@ -13,6 +13,7 @@ const MOCK_TASK: Task = {
   title: 'Fix critical login bug',
   status: 'in-progress',
   topicIds: ['gestion-errores'],
+      featureIds: [],
   ownerIds: ['jesus-c', 'rafael'],
   priority: 'high',
   notes: [

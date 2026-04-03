@@ -2,15 +2,40 @@ import { TestBed } from '@angular/core/testing';
 import { TopicService } from './topic.service';
 import { TaskService } from './task.service';
 import { StorageService } from './storage.service';
+import { SupabaseService } from './supabase.service';
+import { ToastService } from './toast.service';
 import { DEFAULT_TOPICS } from '../data/topics.data';
 import { Topic } from '../models/topic.model';
+import { vi } from 'vitest';
 
 describe('TopicService', () => {
   let service: TopicService;
   let taskService: TaskService;
   let storage: StorageService;
+  let supabaseSpy: any;
+  let toastSpy: any;
 
   beforeEach(async () => {
+    supabaseSpy = {
+      getTasks: vi.fn().mockResolvedValue([]),
+      upsertTask: vi.fn().mockResolvedValue({}),
+      deleteTask: vi.fn().mockResolvedValue(undefined)
+    };
+
+    toastSpy = {
+      error: vi.fn(),
+      success: vi.fn(),
+      info: vi.fn(),
+      warning: vi.fn()
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SupabaseService, useValue: supabaseSpy },
+        { provide: ToastService, useValue: toastSpy }
+      ]
+    });
+
     storage = TestBed.inject(StorageService);
     taskService = TestBed.inject(TaskService);
     service = TestBed.inject(TopicService);

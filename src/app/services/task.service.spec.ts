@@ -1,13 +1,38 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { TaskService } from './task.service';
 import { StorageService } from './storage.service';
+import { SupabaseService } from './supabase.service';
+import { ToastService } from './toast.service';
 import { Task } from '../models/task.model';
+import { vi, MockInstance } from 'vitest';
 
 describe('TaskService', () => {
   let service: TaskService;
   let storage: StorageService;
+  let supabaseSpy: any;
+  let toastSpy: any;
 
   beforeEach(async () => {
+    supabaseSpy = {
+      getTasks: vi.fn().mockResolvedValue([]),
+      upsertTask: vi.fn().mockResolvedValue({}),
+      deleteTask: vi.fn().mockResolvedValue(undefined)
+    };
+
+    toastSpy = {
+      error: vi.fn(),
+      success: vi.fn(),
+      info: vi.fn(),
+      warning: vi.fn()
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SupabaseService, useValue: supabaseSpy },
+        { provide: ToastService, useValue: toastSpy }
+      ]
+    });
+
     storage = TestBed.inject(StorageService);
     service = TestBed.inject(TaskService);
     await storage.destroyDatabase();
@@ -33,6 +58,7 @@ describe('TaskService', () => {
       status: 'todo',
       priority: 'high',
       topicIds: [],
+      featureIds: [],
       ownerIds: [],
       notes: [],
       referenceUrls: [],
@@ -51,6 +77,18 @@ describe('TaskService', () => {
     expect(service.loaded()).toBe(true);
     expect(service.tasks()).toHaveLength(0);
   });
+
+  it('should sync tasks from Supabase after loading from local storage', fakeAsync(() => {
+    const serverTask = { id: 'server-1', title: 'Server task', status: 'todo' } as Task;
+    supabaseSpy.getTasks.mockResolvedValue([serverTask]);
+    
+    service.loadFromStorage();
+    tick(); // allow promises to resolve
+    
+    expect(supabaseSpy.getTasks).toHaveBeenCalled();
+    expect(service.tasks()).toHaveLength(1);
+    expect(service.tasks()[0].title).toBe('Server task');
+  }));
 
   // ── addTask ──────────────────────────────────
 
@@ -142,6 +180,24 @@ describe('TaskService', () => {
     const updated = await service.updateStatus(task.id, 'done', 'jesus-c');
     expect(updated?.notes[0].authorId).toBe('jesus-c');
   });
+
+  it('should rollback local changes and show toast when Supabase upsert fails', fakeAsync(async () => {
+    const task = await service.addTask({ title: 'Robust task', priority: 'medium' });
+    
+    // Setup failure
+    supabaseSpy.upsertTask.mockRejectedValue(new Error('Network error'));
+    
+    // Perform updateStatus and wait for local to update
+    const p = service.updateStatus(task.id, 'done');
+    
+    // Trigger tick for the promise inside optimisticUpsert
+    tick();
+    await p;
+
+    // Check we rolled back
+    expect(toastSpy.error).toHaveBeenCalled();
+    expect(service.tasks()[0].status).toBe('todo'); // the original state
+  }));
 
   // ── addNote ──────────────────────────────────
 

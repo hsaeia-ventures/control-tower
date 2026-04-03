@@ -11,6 +11,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     status: overrides.status ?? 'todo',
     priority: overrides.priority ?? 'medium',
     topicIds: overrides.topicIds ?? [],
+      featureIds: [],
     ownerIds: overrides.ownerIds ?? [],
     notes: overrides.notes ?? [],
     referenceUrls: overrides.referenceUrls ?? [],

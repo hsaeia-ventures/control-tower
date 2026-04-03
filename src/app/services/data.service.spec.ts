@@ -21,6 +21,7 @@ describe('DataService', () => {
       status: 'todo',
       priority: 'high',
       topicIds: [],
+      featureIds: [],
       ownerIds: [],
       notes: [],
       referenceUrls: [],
