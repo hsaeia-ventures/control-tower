@@ -9,3 +9,4 @@ export {
   PRIORITIES,
 } from './task.model';
 export { type Topic } from './topic.model';
+export { type Feature } from './feature.model';

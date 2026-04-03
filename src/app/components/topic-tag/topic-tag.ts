@@ -14,13 +14,13 @@ import { Topic } from '../../models/topic.model';
   template: `
     <span
       class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium
-             bg-secondary-container text-on-surface/80 truncate max-w-36"
+             bg-secondary-container text-on-surface/80 max-w-36 min-w-0 overflow-hidden"
       [attr.title]="topic().name"
     >
       @if (topic().icon) {
         <span class="material-symbols-outlined text-[13px] leading-none shrink-0">{{ topic().icon }}</span>
       }
-      {{ topic().name }}
+      <span class="truncate">{{ topic().name }}</span>
     </span>
   `,
 })

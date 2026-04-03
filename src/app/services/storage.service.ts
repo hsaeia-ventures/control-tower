@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { openDB, DBSchema, IDBPDatabase, StoreNames } from 'idb';
 import { Task } from '../models/task.model';
 import { Topic } from '../models/topic.model';
+import { Feature } from '../models/feature.model';
 
 /** Schema definition for the IndexedDB database. */
 export interface TaskControlTowerDB extends DBSchema {
@@ -17,16 +18,20 @@ export interface TaskControlTowerDB extends DBSchema {
     key: string;
     value: Topic;
   };
+  features: {
+    key: string;
+    value: Feature;
+  };
 }
 
 type StoreName = StoreNames<TaskControlTowerDB>;
 
 const DB_NAME = 'task-control-tower-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 /**
  * Generic CRUD abstraction over IndexedDB using the `idb` wrapper.
- * Provides typed access to `tasks` and `topics` stores.
+ * Provides typed access to `tasks`, `topics` and `features` stores.
  */
 @Injectable({ providedIn: 'root' })
 export class StorageService {
@@ -46,6 +51,10 @@ export class StorageService {
           // Topics store
           if (!db.objectStoreNames.contains('topics')) {
             db.createObjectStore('topics', { keyPath: 'id' });
+          }
+          // Features store (added in DB v2)
+          if (!db.objectStoreNames.contains('features')) {
+            db.createObjectStore('features', { keyPath: 'id' });
           }
         },
       });

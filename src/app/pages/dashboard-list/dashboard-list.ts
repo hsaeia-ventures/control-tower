@@ -147,27 +147,27 @@ export function stalenessClass(task: Task): string {
 
               <!-- Tasks table -->
               @if (!collapsedSections()[status]) {
-                <div class="rounded-xl border border-white/5 overflow-hidden">
-                  <table class="w-full text-sm">
+                <div class="rounded-xl border border-white/5 overflow-visible">
+                  <table class="w-full text-sm border-collapse">
                     <thead>
                       <tr class="bg-surface-container-highest/30 text-[11px] uppercase tracking-wider text-on-surface/40 font-semibold">
-                        <th class="text-left px-4 py-2.5">Nombre</th>
+                        <th class="text-left px-4 py-2.5 rounded-tl-xl">Nombre</th>
                         <th class="text-left px-4 py-2.5 hidden sm:table-cell">Status</th>
                         <th class="text-left px-4 py-2.5 hidden md:table-cell">Tópicos</th>
                         <th class="text-left px-4 py-2.5 hidden lg:table-cell">Equipo</th>
                         <th class="text-left px-4 py-2.5 hidden lg:table-cell">Fecha</th>
-                        <th class="text-left px-4 py-2.5">Prioridad</th>
+                        <th class="text-left px-4 py-2.5 rounded-tr-xl">Prioridad</th>
                       </tr>
                     </thead>
                     <tbody>
-                      @for (task of tasks; track task.id; let idx = $index) {
+                      @for (task of tasks; track task.id; let idx = $index; let isLast = $last) {
                         <tr
                           class="border-t border-white/5 hover:bg-surface-container-highest/20 transition-colors cursor-pointer"
                           [class.opacity-50]="task.status === 'done'"
                           [class]="getStalenessClass(task)"
                           [attr.data-task-id]="task.id"
                         >
-                          <td class="px-4 py-3">
+                          <td [class]="'px-4 py-3' + (isLast ? ' rounded-bl-xl' : '')">
                             <a
                               [routerLink]="['/tasks', task.id]"
                               class="font-medium text-on-surface hover:text-primary transition-colors"
@@ -197,7 +197,7 @@ export function stalenessClass(task: Task): string {
                               <span class="text-on-surface/20">—</span>
                             }
                           </td>
-                          <td class="px-4 py-3">
+                          <td [class]="'px-4 py-3' + (isLast ? ' rounded-br-xl' : '')">
                             <app-priority-badge [priority]="task.priority" />
                           </td>
                         </tr>

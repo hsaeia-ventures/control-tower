@@ -1,8 +1,9 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TaskService } from '../../services/task.service';
 import { TopicService } from '../../services/topic.service';
+import { FeatureService } from '../../services/feature.service';
 import { ToastService } from '../../services/toast.service';
 import { TEAM_MEMBERS } from '../../data/team.data';
 import { Priority, Role } from '../../models';
@@ -11,7 +12,7 @@ import {
   PriorityBadgeComponent,
   UrlListComponent,
 } from '../../components';
-import type { UrlPayload } from '../../components';
+import type { UrlPayload, UrlEditPayload } from '../../components';
 
 interface NewUrl {
   title: string;
@@ -110,7 +111,114 @@ interface NewUrl {
           }
         </div>
       </div>
+      <!-- Funcionalidad selector -->
+      <div class="space-y-3">
+        <label class="text-xs font-bold text-on-surface/50 uppercase tracking-wider">Funcionalidad</label>
 
+        <!-- Selected features pills -->
+        @if (selectedFeatureIds().size > 0) {
+          <div class="flex flex-wrap gap-1.5">
+            @for (fId of selectedFeatureIds(); track fId) {
+              @let feat = featureService.getFeatureById(fId);
+              @if (feat) {
+                <span
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium
+                         bg-amber-400/15 text-amber-200/80 border border-amber-400/20"
+                  [title]="feat.id"
+                >
+                  <span class="material-symbols-outlined text-[11px] leading-none opacity-60">bolt</span>
+                  {{ feat.name }}
+                  <button
+                    type="button"
+                    class="material-symbols-outlined text-[12px] opacity-50 hover:opacity-100 transition-opacity cursor-pointer"
+                    (click)="toggleFeature(fId)"
+                  >close</button>
+                </span>
+              }
+            }
+          </div>
+        }
+
+        <!-- Search + scrollable list -->
+        <div class="space-y-2">
+          <input
+            type="text"
+            class="w-full bg-surface-container text-sm text-on-surface rounded-lg px-3 py-1.5
+                   placeholder:text-on-surface/40 border border-white/8 focus:border-primary/40
+                   outline-none transition-colors"
+            placeholder="Buscar funcionalidad o ID..."
+            [value]="featureSearch()"
+            (input)="featureSearch.set($any($event.target).value)"
+          />
+          <div class="max-h-44 overflow-y-auto flex flex-wrap gap-2 p-2
+                      rounded-xl bg-surface-container-lowest border border-white/5">
+            @for (feat of filteredFeatures(); track feat.id) {
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-full text-xs font-medium transition-all"
+                [class]="selectedFeatureIds().has(feat.id)
+                  ? 'bg-amber-400/20 text-amber-200 border border-amber-400/30'
+                  : 'bg-surface-container text-on-surface/50 border border-transparent hover:border-white/10'"
+                [title]="feat.id"
+                (click)="toggleFeature(feat.id)"
+              >{{ feat.name }}</button>
+            }
+            @if (filteredFeatures().length === 0) {
+              <p class="text-xs text-on-surface/30 px-1 py-1">Sin resultados.</p>
+            }
+          </div>
+        </div>
+
+        <!-- Add new feature -->
+        @if (addingFeature()) {
+          <div class="flex flex-col gap-1.5 rounded-xl border border-white/8 bg-surface-container-lowest p-3">
+            <input
+              type="text"
+              class="rounded-lg bg-surface-container px-3 py-1.5 text-sm text-on-surface
+                     placeholder:text-on-surface/40 border border-white/8 focus:border-primary/40
+                     outline-none transition-colors"
+              placeholder="ID funcional (ej: TD_WPE_0999)"
+              [(ngModel)]="newFeatureId"
+            />
+            <input
+              type="text"
+              class="rounded-lg bg-surface-container px-3 py-1.5 text-sm text-on-surface
+                     placeholder:text-on-surface/40 border border-white/8 focus:border-primary/40
+                     outline-none transition-colors"
+              placeholder="Nombre de la funcionalidad"
+              [(ngModel)]="newFeatureName"
+              (keydown.enter)="confirmNewFeature()"
+              (keydown.escape)="addingFeature.set(false)"
+            />
+            <div class="flex gap-2 justify-end mt-1">
+              <button
+                type="button"
+                class="text-xs text-on-surface/50 hover:text-on-surface/80 transition-colors px-2 py-1"
+                (click)="addingFeature.set(false)"
+              >Cancelar</button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold
+                       bg-primary/20 text-primary hover:bg-primary/30 transition-colors"
+                (click)="confirmNewFeature()"
+              >
+                <span class="material-symbols-outlined text-[13px] leading-none">add</span>
+                Agregar
+              </button>
+            </div>
+          </div>
+        } @else {
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs text-on-surface/50
+                   hover:text-primary transition-colors w-fit"
+            (click)="addingFeature.set(true)"
+          >
+            <span class="material-symbols-outlined text-[15px] leading-none">add_circle</span>
+            Nueva funcionalidad
+          </button>
+        }
+      </div>
       <!-- Reference URLs -->
       <div class="space-y-3">
         <label class="text-xs font-bold text-on-surface/50 uppercase tracking-wider">Reference URLs</label>
@@ -118,6 +226,7 @@ interface NewUrl {
           [urls]="referenceUrls()"
           (urlAdd)="addUrl($event)"
           (urlRemove)="removeUrl($event)"
+          (urlEdit)="onEditUrl($event)"
         />
       </div>
 
@@ -207,6 +316,7 @@ interface NewUrl {
 })
 export class TaskCreatePage implements OnInit {
   protected readonly topicService = inject(TopicService);
+  protected readonly featureService = inject(FeatureService);
   private readonly taskService = inject(TaskService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
@@ -214,12 +324,25 @@ export class TaskCreatePage implements OnInit {
   protected title = '';
   protected dueDate = '';
   protected newTopicName = '';
+  protected newFeatureName = '';
+  protected newFeatureId = '';
 
   protected readonly selectedTopicIds = signal(new Set<string>());
   protected readonly selectedOwnerIds = signal(new Set<string>());
+  protected readonly selectedFeatureIds = signal(new Set<string>());
   protected readonly selectedPriority = signal<Priority>('medium');
   protected readonly addingTopic = signal(false);
+  protected readonly addingFeature = signal(false);
+  protected readonly featureSearch = signal('');
   protected readonly referenceUrls = signal<{ id: string; title: string; url: string }[]>([]);
+
+  protected readonly filteredFeatures = computed(() => {
+    const search = this.featureSearch().toLowerCase().trim();
+    if (!search) return this.featureService.features();
+    return this.featureService.features().filter(
+      (f) => f.name.toLowerCase().includes(search) || f.id.toLowerCase().includes(search),
+    );
+  });
 
   protected readonly roles: Role[] = ['TL', 'Dev', 'QA'];
   protected readonly priorities: Priority[] = ['high', 'medium', 'low'];
@@ -227,6 +350,9 @@ export class TaskCreatePage implements OnInit {
   ngOnInit(): void {
     if (!this.topicService.loaded()) {
       this.topicService.loadFromStorage();
+    }
+    if (!this.featureService.loaded()) {
+      this.featureService.loadFromStorage();
     }
     if (!this.taskService.loaded()) {
       this.taskService.loadFromStorage();
@@ -272,6 +398,27 @@ export class TaskCreatePage implements OnInit {
     this.addingTopic.set(false);
   }
 
+  protected toggleFeature(id: string): void {
+    this.selectedFeatureIds.update((set) => {
+      const next = new Set(set);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  protected async confirmNewFeature(): Promise<void> {
+    const id = this.newFeatureId.trim();
+    const name = this.newFeatureName.trim();
+    if (!id || !name) return;
+
+    await this.featureService.addFeature({ id, name });
+    this.selectedFeatureIds.update((set) => new Set(set).add(id));
+    this.newFeatureId = '';
+    this.newFeatureName = '';
+    this.addingFeature.set(false);
+  }
+
   protected addUrl(payload: UrlPayload): void {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     this.referenceUrls.update((list) => [...list, { id, ...payload }]);
@@ -281,6 +428,12 @@ export class TaskCreatePage implements OnInit {
     this.referenceUrls.update((list) => list.filter((u) => u.id !== id));
   }
 
+  protected onEditUrl(payload: UrlEditPayload): void {
+    this.referenceUrls.update((list) =>
+      list.map((u) => (u.id === payload.id ? { ...u, title: payload.title, url: payload.url } : u))
+    );
+  }
+
   protected async submit(): Promise<void> {
     if (!this.title.trim()) return;
 
@@ -288,6 +441,7 @@ export class TaskCreatePage implements OnInit {
       title: this.title.trim(),
       priority: this.selectedPriority(),
       topicIds: [...this.selectedTopicIds()],
+      featureIds: [...this.selectedFeatureIds()],
       ownerIds: [...this.selectedOwnerIds()],
       dueDate: this.dueDate || undefined,
       referenceUrls: this.referenceUrls(),

@@ -25,6 +25,7 @@ export interface Task {
   readonly title: string;
   readonly status: TaskStatus;
   readonly topicIds: string[];
+  readonly featureIds: string[];
   readonly ownerIds: string[];
   readonly dueDate?: string; // ISO 8601
   readonly priority: Priority;

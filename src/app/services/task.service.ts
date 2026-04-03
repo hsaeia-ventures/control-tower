@@ -66,7 +66,12 @@ export class TaskService {
 
   /** Load all tasks from IndexedDB into memory. Call once at app startup. */
   async loadFromStorage(): Promise<void> {
-    const tasks = await this.storage.getAll('tasks');
+    const raw = await this.storage.getAll('tasks');
+    // Normalize legacy tasks that may not have featureIds (DB migration)
+    const tasks: Task[] = (raw as Array<Task & { featureIds?: string[] }>).map((t) => ({
+      ...t,
+      featureIds: t.featureIds ?? [],
+    }));
     this.tasks.set(tasks);
     this.loaded.set(true);
   }
@@ -76,7 +81,7 @@ export class TaskService {
   /** Create a new task with auto-generated ID and timestamps. */
   async addTask(
     data: Pick<Task, 'title' | 'priority'> &
-      Partial<Pick<Task, 'status' | 'topicIds' | 'ownerIds' | 'dueDate' | 'referenceUrls'>>,
+      Partial<Pick<Task, 'status' | 'topicIds' | 'featureIds' | 'ownerIds' | 'dueDate' | 'referenceUrls'>>,
   ): Promise<Task> {
     const now = new Date().toISOString();
     const task: Task = {
@@ -84,6 +89,7 @@ export class TaskService {
       title: data.title,
       status: data.status ?? 'todo',
       topicIds: data.topicIds ?? [],
+      featureIds: data.featureIds ?? [],
       ownerIds: data.ownerIds ?? [],
       dueDate: data.dueDate,
       priority: data.priority,
