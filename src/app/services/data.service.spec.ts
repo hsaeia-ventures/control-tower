@@ -4,8 +4,10 @@ import { TaskService } from './task.service';
 import { TopicService } from './topic.service';
 import { StorageService } from './storage.service';
 import { ToastService } from './toast.service';
+import { SupabaseService } from './supabase.service';
 import { Task } from '../models/task.model';
 import { Topic } from '../models/topic.model';
+import { vi } from 'vitest';
 
 describe('DataService', () => {
   let service: DataService;
@@ -35,6 +37,18 @@ describe('DataService', () => {
   ];
 
   beforeEach(async () => {
+    const supabaseSpy = {
+      getTasks: vi.fn().mockResolvedValue([]),
+      upsertTask: vi.fn().mockResolvedValue({}),
+      deleteTask: vi.fn().mockResolvedValue(undefined)
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SupabaseService, useValue: supabaseSpy }
+      ]
+    });
+
     storage = TestBed.inject(StorageService);
     taskService = TestBed.inject(TaskService);
     topicService = TestBed.inject(TopicService);
